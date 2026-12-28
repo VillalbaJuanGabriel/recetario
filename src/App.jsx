@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import heroImage from './assets/hero-cocina.jpg';
 import recipes, {
   sections,
   allowedFlours,
@@ -20,99 +21,96 @@ import {
   WheatOff,
 } from './components/Icons';
 
-function getCategoryStyle(category) {
-  if (category === 'BEBIDA') return { background: '#d6f0fa', color: '#0f5f7d', label: 'BEBIDA' };
-  if (category === 'SALADO') return { background: '#dcefe2', color: '#1f5a42', label: 'SALADO' };
-  if (category === 'DULCE') return { background: '#ffe0ea', color: '#8a2f4d', label: 'DULCE' };
-  if (category === 'DULCE DESAYUNO') return { background: '#ffd6e7', color: '#8a2f4d', label: 'DULCE DESAYUNO' };
-  return { background: '#ffeec2', color: '#7a5510', label: 'BONUS DULCE' };
-}
+const HARINA_GUIDE = [
+  {
+    title: 'Para TARTA SALADA — base que se estira y no se rompe',
+    text: 'Harina de mandioca Sin TACC 50% + harina de arroz Sin TACC 50%. Por qué: la mandioca da elasticidad, el arroz da firmeza. Ejemplo: tarta de verdura, tarta de pollo.',
+  },
+  {
+    title: 'Para EMPANADAS saladas',
+    text: 'Harina de mandioca Sin TACC 60% + harina de arroz Sin TACC 40%. Por qué: se estira sin romperse y se cierra bien.',
+  },
+  {
+    title: 'Para MILANESAS / REBOZADO',
+    text: 'Maicena Sin TACC sola. Por qué: queda crocante, se consigue en todos lados y no hay riesgo de confundirla con pan rallado común con gluten.',
+  },
+  {
+    title: 'Para PAN / PANQUEQUES salados',
+    text: 'Harina de arroz Sin TACC + maicena Sin TACC. Por qué: el arroz da miga, la maicena suaviza.',
+  },
+  {
+    title: 'Para BIZCOCHUELO / TORTA DULCE esponjosa',
+    text: 'Harina de arroz Sin TACC 70% + maicena Sin TACC 30% + polvo para hornear Sin TACC. Por qué: sube liviano y queda esponjoso.',
+  },
+  {
+    title: 'Para BUDÍN / MUFFIN húmedo',
+    text: 'Harina de almendras Sin TACC 50% + harina de arroz Sin TACC 50%. Por qué: las almendras dan humedad y el arroz sostiene la miga.',
+  },
+  {
+    title: 'Para GALLETITAS / COOKIES',
+    text: 'Harina de arroz Sin TACC + maicena Sin TACC, o avena Sin TACC certificada para galletitas de avena. Por qué: quedan crocantes y no se desarman.',
+  },
+  {
+    title: 'Para BASE DE TARTA DULCE / LEMON PIE',
+    text: 'Harina de arroz Sin TACC + maicena Sin TACC + manteca. Por qué: queda quebradiza como masa sablee.',
+  },
+  {
+    title: 'Para CRUMBLE / GRANOLA',
+    text: 'Avena Sin TACC certificada sola (en crumble, con harina de almendras). Por qué: da crocancia.',
+  },
+  {
+    title: 'Para ESPESAR salsas, crema pastelera, flan',
+    text: 'Maicena Sin TACC sola. Por qué: espesa sin sabor y deja todo liso.',
+  },
+  {
+    title: 'Para ÑOQUIS',
+    text: 'Harina de mandioca Sin TACC + papa. Por qué: la mandioca da elasticidad y los ñoquis no se desarman.',
+  },
+];
+
+const CATEGORY_STYLES = {
+  BEBIDA: { background: '#20332e', color: '#82bca9', label: 'BEBIDA' },
+  SALADO: { background: '#253423', color: '#a4cf80', label: 'SALADO' },
+  DULCE: { background: '#3b2a21', color: '#de8c60', label: 'DULCE' },
+  'DULCE DESAYUNO': { background: '#382f1e', color: '#e5b85e', label: 'DULCE DESAYUNO' },
+  'BONUS DULCE': { background: '#382528', color: '#de8b8b', label: 'BONUS DULCE' },
+};
+
+const SECTION_ACCENTS = {
+  salado: '#a4cf80',
+  dulce: '#de8c60',
+  desayuno: '#e5b85e',
+  bonus: '#de8b8b',
+  bebidas: '#82bca9',
+};
+
+const NAV_SHORT_LABELS = {
+  salado: 'Saladas',
+  dulce: 'Dulces',
+  desayuno: 'Desayuno',
+  bonus: 'Bonus',
+  bebidas: 'Bebidas',
+};
+
+const BREADCRUMB_TEXT =
+  'Sí, existe en Argentina, marcas certificadas como rebozador Sin TACC. Pero en este recetario usamos MAICENA para rebozar porque: 1) se consigue en todos lados, 2) es más barata, 3) no hay riesgo de confusión con el pan rallado común con gluten. Si vos ya tenés rebozador Sin TACC certificado, lo podés usar igual en la misma cantidad.';
+
+const SCROLL_TARGETS = {
+  menu: 'capitulo-menu',
+  guia: 'capitulo-guia',
+  salado: 'capitulo-recetas',
+  dulce: 'capitulo-recetas',
+  desayuno: 'capitulo-recetas',
+  bonus: 'capitulo-recetas',
+  bebidas: 'capitulo-recetas',
+};
 
 export default function App() {
   const [view, setView] = useState('menu');
   const [query, setQuery] = useState('');
-  const [notes, setNotes] = useState([]);
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteText, setNoteText] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
   const [expandedId, setExpandedId] = useState(null);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const response = await fetch('actions', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ action: 'records.list', args: { collection: 'mis-notas' } }),
-        });
-        const payload = await response.json();
-        if (response.ok && !payload.error && Array.isArray(payload.data?.records)) {
-          setNotes(
-            payload.data.records.map((record) => ({
-              id: record.id,
-              title: String(record.value?.title || ''),
-              text: String(record.value?.text || ''),
-            })),
-          );
-        }
-      } catch {}
-    })();
-  }, []);
-
-  const saveNote = async () => {
-    if (!noteTitle.trim() || !noteText.trim()) {
-      setStatusMessage('Escribí un título y una nota para guardarla.');
-      return;
-    }
-    setSavingNote(true);
-    setStatusMessage('');
-    try {
-      const idempotencyKey = `nota-${Date.now()}-${noteTitle.trim().length}`;
-      const response = await fetch('actions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          action: 'records.create',
-          args: {
-            collection: 'mis-notas',
-            value: { title: noteTitle.trim(), text: noteText.trim() },
-            idempotency_key: idempotencyKey,
-          },
-        }),
-      });
-      const payload = await response.json();
-      if (!response.ok || payload.error) throw Error(payload.error || 'No se pudo guardar la nota.');
-      const data = payload.data;
-      setNotes((current) => [
-        { id: data.id, title: data.value.title, text: data.value.text },
-        ...current,
-      ]);
-      setNoteTitle('');
-      setNoteText('');
-      setStatusMessage('Nota guardada.');
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'No se pudo guardar la nota.');
-    } finally {
-      setSavingNote(false);
-    }
-  };
-
-  const deleteNote = async (id) => {
-    try {
-      const response = await fetch('actions', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'records.delete', args: { collection: 'mis-notas', id } }),
-      });
-      const payload = await response.json();
-      if (!response.ok || payload.error) throw Error(payload.error || 'No se pudo borrar.');
-      setNotes((current) => current.filter((note) => note.id !== id));
-      setStatusMessage('Nota borrada.');
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'No se pudo borrar la nota.');
-    }
-  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrollRequest, setScrollRequest] = useState(null);
 
   const category =
     view === 'salado'
@@ -145,7 +143,23 @@ export default function App() {
     setView(nextView);
     setQuery('');
     setExpandedId(null);
-    window.scrollTo({ top: 0 });
+    setMenuOpen(false);
+    setScrollRequest({ view: nextView, token: Date.now() });
+  };
+
+  useEffect(() => {
+    if (!scrollRequest) return;
+    const target = document.getElementById(SCROLL_TARGETS[scrollRequest.view] ?? 'capitulo-menu');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [scrollRequest, view]);
+
+  const goHome = () => {
+    setView('menu');
+    setQuery('');
+    setExpandedId(null);
+    setMenuOpen(false);
+    setScrollRequest(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const heading =
@@ -161,221 +175,219 @@ export default function App() {
               ? 'Bebidas refrescantes • 15 plus'
               : '';
 
-  return (
-    <div
-      data-safe-area-inset-root
-      style={{ boxSizing: 'border-box', paddingTop: 'var(--safe-area-inset-top)' }}
-      className="min-h-screen bg-[var(--cream)] text-[var(--ink)] overflow-x-clip"
-    >
-      <header className="bg-[var(--green)] text-white">
-        <div className="mx-auto max-w-6xl px-4 pt-6 pb-6 sm:px-6 sm:pt-8">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em]">
-            <span className="rounded-full bg-white/20 px-3 py-1.5">Recetario casero</span>
-            <span className="rounded-full bg-[var(--orange)] px-3 py-1.5">75 recetas • Versión liviana</span>
-          </div>
-          <h1 className="font-display mt-4 max-w-3xl text-[clamp(2.4rem,9vw,4.4rem)] leading-[0.95] font-black">
-            Sin Gluten,
-            <br />
-            <span className="text-[#ffd58f]">Sin Vueltas.</span>
-          </h1>
-          <p className="mt-3 max-w-xl text-[15px] sm:text-base leading-relaxed text-white/90">
-            Versión liviana para el celular: elegí una sección y solo se cargan esas 15 recetas. Las fotos cargan cuando bajás hasta cada receta.
-          </p>
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-[#245944]">
-            📱 Fotos livianas • Sin videos • Sin fondos pesados
-          </p>
-        </div>
-      </header>
+  const navItems = [
+    { key: 'menu', label: 'Menú' },
+    { key: 'guia', label: 'Guía de harinas', short: 'Guía' },
+    ...sections.map((section) => ({
+      key: section.key,
+      label: section.label,
+      short: NAV_SHORT_LABELS[section.key],
+    })),
+  ];
 
-      <nav
-        data-safe-area-sticky-top
-        style={{ top: 'var(--safe-area-inset-top)' }}
-        className="sticky z-20 border-b border-[var(--line)] bg-[var(--cream)]/95 backdrop-blur"
-      >
-        <div className="mx-auto max-w-6xl px-3 py-3 sm:px-6">
-          <div className="flex gap-2 overflow-x-auto no-scrollbar">
-            <button
-              onClick={() => navigate('menu')}
-              className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-extrabold ${view === 'menu' ? 'bg-[var(--ink)] text-white' : 'bg-white border border-[var(--line)]'}`}
-            >
-              Menú
-            </button>
-            <button
-              onClick={() => navigate('guia')}
-              className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-extrabold ${view === 'guia' ? 'bg-[var(--ink)] text-white' : 'bg-white border border-[var(--line)]'}`}
-            >
-              Guía de harinas
-            </button>
-            {sections.map((section) => (
+  return (
+    <div className="site-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <button className="brand" onClick={goHome} aria-label="Ir al inicio">
+            <span className="brand-seal" aria-hidden="true">Sg</span>
+            <span>
+              <span className="brand-name">Sin Gluten, Sin Vueltas</span>
+              <span className="brand-sub">Recetario casero · 75 recetas</span>
+            </span>
+          </button>
+
+          <nav className="nav-links" aria-label="Navegación principal">
+            {navItems.map((item) => (
               <button
-                key={section.key}
-                onClick={() => navigate(section.key)}
-                className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-extrabold ${view === section.key ? 'text-white' : 'bg-white border border-[var(--line)]'}`}
-                style={view === section.key ? { background: section.color } : {}}
+                key={item.key}
+                className="nav-link"
+                onClick={() => navigate(item.key)}
+                aria-current={view === item.key ? 'page' : undefined}
               >
-                {section.label}
+                {item.short || item.label}
               </button>
             ))}
+          </nav>
+
+          <span className="nav-issue">hecho para cocinar de verdad</span>
+
+          <button
+            className="menu-toggle"
+            type="button"
+            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+        </div>
+
+        {menuOpen && (
+          <nav className="mobile-menu" aria-label="Navegación móvil">
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                className="nav-link"
+                onClick={() => navigate(item.key)}
+                aria-current={view === item.key ? 'page' : undefined}
+              >
+                {item.label}
+              </button>
+            ))}
+            <p className="mobile-menu-note">75 recetas caseras · siempre con logo Sin TACC</p>
+          </nav>
+        )}
+      </header>
+
+      <section className="hero" aria-label="Presentación del recetario">
+        <div className="hero-frame">
+          <div className="hero-layout">
+            <div className="hero-copy">
+              <span className="eyebrow">Cuaderno de cocina · Edición sin TACC</span>
+              <div className="hero-rule" />
+              <h1 className="hero-title">
+                Comer rico, <em>sin gluten</em>, sin vueltas.
+              </h1>
+              <p className="hero-lead">
+                75 recetas caseras para todos los días, hechas con harinas sueltas y sin depender de una
+                premezcla. Ingredientes simples, medidas claras y el paso a paso de siempre.
+              </p>
+              <div className="hero-meta">
+                <span>75 recetas</span>
+                <span>5 secciones</span>
+                <span>Harinas sueltas</span>
+              </div>
+              <p className="hero-note">de la mesa de casa a la tuya</p>
+            </div>
+            <figure className="hero-figure">
+              <img
+                src={heroImage}
+                alt="Mesa de cocina con ingredientes frescos, verduras y preparaciones caseras"
+              />
+              <figcaption className="hero-caption">
+                <span>Cocina casera · Ingredientes naturales</span>
+                <span>Sin premezclas obligatorias</span>
+              </figcaption>
+            </figure>
           </div>
         </div>
-      </nav>
+      </section>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <main className="content">
         {view === 'menu' && (
           <>
-            <section
-              aria-label="Qué harina usar para cada cosa"
-              className="rounded-[26px] border-2 border-[var(--green)] bg-[var(--paper)] p-5 sm:p-7 card-shadow"
-            >
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--green)]">
-                Guía grande • Antes de cocinar • Aprendé sin depender de la premezcla
-              </p>
-              <h2 className="font-display text-[clamp(1.7rem,6vw,2.5rem)] leading-tight mt-2">
-                QUÉ HARINA USAR PARA CADA COSA — Guía para aprender, sin depender de la premezcla
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
-                La premezcla Sin TACC es solo una mezcla ya hecha de harina de arroz + harina de mandioca + maicena, con polvo para hornear. Sirve, pero si siempre usás “premezcla” no aprendés qué hace cada harina. Acá aprendemos a usar cada harina sola, con su cantidad y su motivo: es más casero, más barato y entendés por qué cada receta sale bien. En cada receta vas a ver la combinación exacta; si querés, podés usar premezcla Sin TACC en la misma cantidad, pero acá aprendés con harinas sueltas.
-              </p>
-              <p className="mt-3 rounded-2xl bg-[#fff7e8] border border-[var(--orange)] p-4 text-sm leading-relaxed font-bold">
-                Regla de oro: todas las harinas tienen que decir Sin TACC con logo oficial. Avena común NO se usa nunca: solo avena Sin TACC certificada.
-              </p>
-              <div className="mt-5 space-y-3">
-                <div className="rounded-2xl bg-[var(--green-soft)] p-4">
-                  <p className="font-black">Para TARTA SALADA — base que se estira y no se rompe</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de mandioca Sin TACC 50% + harina de arroz Sin TACC 50%.</strong> Por qué: la mandioca da elasticidad, el arroz da firmeza. Ejemplo: tarta de verdura, tarta de pollo.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-white border border-[var(--line)] p-4">
-                  <p className="font-black">Para EMPANADAS saladas</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de mandioca Sin TACC 60% + harina de arroz Sin TACC 40%.</strong> Por qué: se estira sin romperse y se cierra bien.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[var(--green-soft)] p-4">
-                  <p className="font-black">Para MILANESAS / REBOZADO</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Maicena Sin TACC sola.</strong> Por qué: queda crocante, se consigue en todos lados y no hay riesgo de confundirla con pan rallado común con gluten.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-white border border-[var(--line)] p-4">
-                  <p className="font-black">Para PAN / PANQUEQUES salados</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de arroz Sin TACC + maicena Sin TACC.</strong> Por qué: el arroz da miga, la maicena suaviza.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[var(--green-soft)] p-4">
-                  <p className="font-black">Para BIZCOCHUELO / TORTA DULCE esponjosa</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de arroz Sin TACC 70% + maicena Sin TACC 30% + polvo para hornear Sin TACC.</strong> Por qué: sube liviano y queda esponjoso.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-white border border-[var(--line)] p-4">
-                  <p className="font-black">Para BUDÍN / MUFFIN húmedo</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de almendras Sin TACC 50% + harina de arroz Sin TACC 50%.</strong> Por qué: las almendras dan humedad y el arroz sostiene la miga.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[var(--green-soft)] p-4">
-                  <p className="font-black">Para GALLETITAS / COOKIES</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de arroz Sin TACC + maicena Sin TACC</strong>, o avena Sin TACC certificada para galletitas de avena. Por qué: quedan crocantes y no se desarman.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-white border border-[var(--line)] p-4">
-                  <p className="font-black">Para BASE DE TARTA DULCE / LEMON PIE</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de arroz Sin TACC + maicena Sin TACC + manteca.</strong> Por qué: queda quebradiza como masa sablee.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[var(--green-soft)] p-4">
-                  <p className="font-black">Para CRUMBLE / GRANOLA</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Avena Sin TACC certificada sola</strong> (en crumble, con harina de almendras). Por qué: da crocancia.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-white border border-[var(--line)] p-4">
-                  <p className="font-black">Para ESPESAR salsas, crema pastelera, flan</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Maicena Sin TACC sola.</strong> Por qué: espesa sin sabor y deja todo liso.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[var(--green-soft)] p-4">
-                  <p className="font-black">Para ÑOQUIS</p>
-                  <p className="mt-1 text-sm leading-relaxed">
-                    <strong>Harina de mandioca Sin TACC + papa.</strong> Por qué: la mandioca da elasticidad y los ñoquis no se desarman.
-                  </p>
-                </div>
+            <section className="chapter" aria-labelledby="capitulo-harinas">
+              <div className="chapter-head">
+                <span className="chapter-num">I</span>
+                <h2 className="chapter-title" id="capitulo-harinas">
+                  Qué harina usar para cada cosa
+                </h2>
               </div>
-              <p className="mt-5 rounded-2xl bg-[#fff0c9] p-4 text-sm leading-relaxed font-bold">
-                Ejemplo rápido: si una receta dice “200 g de harinas”, para bizcochuelo son 140 g de arroz + 60 g de maicena; para tarta salada, 100 g de mandioca + 100 g de arroz. Siempre con las cantidades de esa receta.
+              <p className="chapter-kicker">
+                Guía para aprender, sin depender de la premezcla · Antes de cocinar
               </p>
-            </section>
-
-            <section className="rounded-[26px] bg-[var(--paper)] border border-[var(--line)] p-5 sm:p-7 card-shadow mt-6">
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--orange)]">Primero, lo importante</p>
-              <h2 className="font-display text-[clamp(1.7rem,6vw,2.5rem)] leading-tight mt-2">
-                Guía de harinas permitidas sin gluten
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-                Antes de cocinar, revisá esta lista. En cada receta usá solo harinas de esta lista, siempre con logo Sin TACC.
-              </p>
-              <div className="mt-4 rounded-2xl border-2 border-[var(--orange)] bg-[#fff7e8] p-4">
-                <p className="font-black">¿Existe el pan rallado Sin TACC?</p>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">
-                  Sí, existe en Argentina, marcas certificadas como rebozador Sin TACC. Pero en este recetario usamos <strong className="text-[var(--ink)]">MAICENA</strong> para rebozar porque: 1) se consigue en todos lados, 2) es más barata, 3) no hay riesgo de confusión con el pan rallado común con gluten. Si vos ya tenés rebozador Sin TACC certificado, lo podés usar igual en la misma cantidad.
+              <div className="sheet sheet-olive">
+                <p className="guideline-text">
+                  La premezcla Sin TACC es solo una mezcla ya hecha de harina de arroz + harina de mandioca +
+                  maicena, con polvo para hornear. Sirve, pero si siempre usás “premezcla” no aprendés qué hace
+                  cada harina. Acá aprendemos a usar cada harina sola, con su cantidad y su motivo: es más
+                  casero, más barato y entendés por qué cada receta sale bien. En cada receta vas a ver la
+                  combinación exacta; si querés, podés usar premezcla Sin TACC en la misma cantidad, pero acá
+                  aprendés con harinas sueltas.
                 </p>
-              </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {allowedFlours.map(([name, description]) => (
-                  <div key={name} className="rounded-2xl bg-[var(--green-soft)] p-4">
-                    <p className="font-extrabold flex gap-2">
-                      <Check size={18} className="shrink-0 text-[var(--green)]" /> {name}
-                    </p>
-                    <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{description}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 rounded-2xl border-2 border-[#e9a0a0] bg-[#fff1f1] p-4">
-                <p className="font-black text-[#8a2f2f] flex items-center gap-2">
-                  <WheatOff size={19} /> PROHIBIDAS — no se usan en ninguna receta
+                <p className="sheet-quote">
+                  Regla de oro: todas las harinas tienen que decir Sin TACC con logo oficial. Avena común NO se
+                  usa nunca: solo avena Sin TACC certificada.
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {forbiddenFlours.map((name) => (
-                    <span key={name} className="rounded-full bg-white px-3 py-1.5 text-sm font-extrabold line-through decoration-red-400">
-                      {name}
-                    </span>
+                <div className="guideline-list">
+                  {HARINA_GUIDE.map(({ title, text }) => (
+                    <div className="guideline-row" key={title}>
+                      <span className="guideline-label">{title}</span>
+                      <p className="guideline-text">
+                        <strong>{text.split('. Por qué:')[0]}.</strong>
+                        {text.includes('. Por qué:') ? ` Por qué:${text.split('. Por qué:')[1]}` : ''}
+                      </p>
+                    </div>
                   ))}
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-[#6e3f3f]">
-                  Si un paquete no dice Sin TACC ni muestra el logo oficial, no lo uses aunque parezca parecido.
+                <p className="sheet-quote">
+                  Ejemplo rápido: si una receta dice “200 g de harinas”, para bizcochuelo son 140 g de arroz +
+                  60 g de maicena; para tarta salada, 100 g de mandioca + 100 g de arroz. Siempre con las
+                  cantidades de esa receta.
                 </p>
               </div>
-              <button
-                onClick={() => navigate('guia')}
-                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--green)] px-5 py-3 text-sm font-extrabold text-white"
-              >
-                Ver guía anti-contaminación <BookOpen size={17} />
-              </button>
             </section>
 
-            <section className="mt-6">
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--orange)]">El menú</p>
-              <h2 className="font-display text-[clamp(1.7rem,6vw,2.5rem)] leading-tight mt-1">¿Qué querés cocinar hoy?</h2>
-              <p className="mt-2 text-sm text-[var(--muted)]">Tocá una sección. Solo se cargan esas 15 recetas.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <section className="chapter" aria-labelledby="capitulo-permitidas">
+              <div className="chapter-head">
+                <span className="chapter-num">II</span>
+                <h2 className="chapter-title" id="capitulo-permitidas">
+                  Guía de harinas permitidas sin gluten
+                </h2>
+              </div>
+              <p className="chapter-kicker">Primero, lo importante · Revisá esta lista antes de cocinar</p>
+              <div className="sheet sheet-clay">
+                <p className="guideline-text">
+                  En cada receta usá solo harinas de esta lista, siempre con logo Sin TACC.
+                </p>
+                <p className="sheet-quote">
+                  <strong>¿Existe el pan rallado Sin TACC?</strong> {BREADCRUMB_TEXT}
+                </p>
+                <div className="flour-grid">
+                  {allowedFlours.map(([name, description]) => (
+                    <div className="flour-item" key={name}>
+                      <strong>
+                        <Check size={17} /> {name}
+                      </strong>
+                      <p>{description}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="forbidden">
+                  <p className="forbidden-title">
+                    <WheatOff size={18} /> Prohibidas — no se usan en ninguna receta
+                  </p>
+                  <div className="forbidden-tags">
+                    {forbiddenFlours.map((name) => (
+                      <span className="forbidden-tag" key={name}>
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="guideline-text" style={{ marginTop: 12 }}>
+                    Si un paquete no dice Sin TACC ni muestra el logo oficial, no lo uses aunque parezca
+                    parecido.
+                  </p>
+                </div>
+                <button onClick={() => navigate('guia')} className="ink-btn" style={{ marginTop: 20 }}>
+                  Ver guía anti-contaminación <BookOpen size={16} />
+                </button>
+              </div>
+            </section>
+
+            <section className="chapter" aria-labelledby="capitulo-menu">
+              <div className="chapter-head">
+                <span className="chapter-num">III</span>
+                <h2 className="chapter-title" id="capitulo-menu">
+                  ¿Qué querés cocinar hoy?
+                </h2>
+              </div>
+              <p className="chapter-kicker">El menú · Elegí una sección y abrí sus recetas</p>
+              <div className="section-grid">
                 {sections.map((section) => (
                   <button
                     key={section.key}
                     onClick={() => navigate(section.key)}
-                    className="rounded-[24px] bg-white border border-[var(--line)] p-5 text-left card-shadow"
+                    className="section-card"
+                    style={{ '--accent': SECTION_ACCENTS[section.key] }}
                   >
-                    <span className="inline-block rounded-full px-3 py-1.5 text-xs font-black text-white" style={{ background: section.color }}>
-                      {section.range}
-                    </span>
-                    <span className="font-display block text-[28px] leading-none mt-3">{section.label}</span>
-                    <span className="block mt-2 text-sm leading-relaxed text-[var(--muted)]">{section.sub}</span>
-                    <span className="mt-4 inline-block rounded-full px-4 py-2 text-sm font-extrabold text-white" style={{ background: section.color }}>
+                    <span className="section-range">{section.range}</span>
+                    <h3>{section.label}</h3>
+                    <p>{section.sub}</p>
+                    <span className="section-cta">
                       Ver las {section.key === 'salado' ? 30 : 15} recetas →
                     </span>
                   </button>
@@ -383,66 +395,80 @@ export default function App() {
               </div>
             </section>
 
-            <section className="mt-6 rounded-[26px] bg-[var(--green)] text-white p-5 sm:p-7">
-              <h2 className="font-display text-2xl sm:text-3xl">Cocinar sin gluten también puede ser fácil.</h2>
-              <p className="mt-2 text-sm sm:text-base leading-relaxed text-white/85">
-                Empezá por una receta corta, seguí el paso a paso y confiá en el proceso. Lo rico está en lo simple.
+            <section className="sheet sheet-olive" style={{ marginTop: 42 }}>
+              <p className="detail-label">Nota del cuaderno</p>
+              <h2 className="chapter-title" style={{ fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', marginTop: 8 }}>
+                Cocinar sin gluten también puede ser fácil.
+              </h2>
+              <p className="chapter-kicker">
+                Empezá por una receta corta, seguí el paso a paso y confiá en el proceso. Lo rico está en lo
+                simple.
               </p>
             </section>
           </>
         )}
 
         {view === 'guia' && (
-          <section className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
-            <div className="rounded-[26px] bg-[var(--paper)] p-5 sm:p-7 border border-[var(--line)] card-shadow">
-              <div className="flex items-center gap-2 text-[var(--green)] font-black">
-                <ShieldCheck /> GUÍA ANTI-CONTAMINACIÓN
-              </div>
-              <h2 className="font-display text-3xl mt-3 leading-tight">Antes de cocinar, 5 reglas que cuidan todo.</h2>
-              <div className="mt-5 rounded-2xl border-2 border-[var(--orange)] bg-[#fff7e8] p-4">
-                <p className="font-black text-[var(--ink)]">¿Existe el pan rallado Sin TACC?</p>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-                  Sí, existe en Argentina, marcas certificadas como rebozador Sin TACC. Pero en este recetario usamos <strong className="text-[var(--ink)]">MAICENA</strong> para rebozar porque: 1) se consigue en todos lados, 2) es más barata, 3) no hay riesgo de confusión con el pan rallado común con gluten. Si vos ya tenés rebozador Sin TACC certificado, lo podés usar igual en la misma cantidad.
-                </p>
-              </div>
-              <div className="mt-5 space-y-4">
-                {antiContaminationRules.map(([title, description], index) => (
-                  <div key={title} className="flex gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--green-soft)] font-black text-[var(--green)]">
-                      {index + 1}
-                    </span>
-                    <div>
-                      <p className="font-extrabold">{title}</p>
-                      <p className="text-sm leading-relaxed text-[var(--muted)]">{description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <button
-                onClick={() => navigate('menu')}
-                className="mt-6 rounded-full bg-[var(--ink)] px-5 py-3 text-sm font-extrabold text-white"
-              >
-                Volver al menú
-              </button>
+          <section className="chapter" aria-labelledby="capitulo-guia">
+            <div className="chapter-head">
+              <span className="chapter-num">IV</span>
+              <h2 className="chapter-title" id="capitulo-guia">
+                Guía anti-contaminación
+              </h2>
             </div>
-            <div className="rounded-[26px] bg-white p-5 sm:p-6 border border-[var(--line)]">
-              <h3 className="font-display text-2xl flex items-center gap-2">
-                <WheatOff size={22} /> Harinas: permitidas y prohibidas
-              </h3>
-              <div className="mt-4 space-y-3">
-                <p className="text-sm font-black text-[var(--green)]">PERMITIDAS (con logo Sin TACC)</p>
-                {allowedFlours.map(([name, description]) => (
-                  <div key={name} className="rounded-xl bg-[var(--green-soft)] p-3">
-                    <p className="text-sm font-extrabold">{name}</p>
-                    <p className="text-sm text-[var(--muted)]">{description}</p>
+            <p className="chapter-kicker">Antes de cocinar, 5 reglas que cuidan todo</p>
+            <div className="guide-layout">
+              <div className="sheet sheet-olive">
+                <p className="forbidden-title" style={{ color: 'var(--olive-dark)' }}>
+                  <ShieldCheck size={19} /> Cinco reglas de cocina segura
+                </p>
+                <p className="sheet-quote">
+                  <strong>¿Existe el pan rallado Sin TACC?</strong> {BREADCRUMB_TEXT}
+                </p>
+                <div className="rule-list">
+                  {antiContaminationRules.map(([title, description], index) => (
+                    <div className="rule-item" key={title}>
+                      <span className="rule-num">{index + 1}</span>
+                      <p>
+                        <strong>{title}</strong>
+                        {description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <button onClick={() => navigate('menu')} className="text-btn" style={{ marginTop: 24 }}>
+                  <ArrowLeft size={15} /> Volver al menú
+                </button>
+              </div>
+              <div className="sheet">
+                <h3 className="chapter-title" style={{ fontSize: 'clamp(1.4rem, 3vw, 1.9rem)' }}>
+                  Harinas: permitidas y prohibidas
+                </h3>
+                <p className="detail-label" style={{ marginTop: 20 }}>
+                  Permitidas · con logo Sin TACC
+                </p>
+                <div className="flour-grid" style={{ marginTop: 12 }}>
+                  {allowedFlours.map(([name, description]) => (
+                    <div className="flour-item" key={name}>
+                      <strong>
+                        <Check size={16} /> {name}
+                      </strong>
+                      <p>{description}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="forbidden">
+                  <p className="forbidden-title">
+                    <WheatOff size={17} /> Prohibidas
+                  </p>
+                  <div className="forbidden-tags">
+                    {forbiddenFlours.map((name) => (
+                      <span className="forbidden-tag" key={name}>
+                        {name}
+                      </span>
+                    ))}
                   </div>
-                ))}
-                <p className="text-sm font-black text-[#8a2f2f] pt-1">PROHIBIDAS</p>
-                {forbiddenFlours.map((name) => (
-                  <div key={name} className="rounded-xl bg-[#fff1f1] p-3">
-                    <p className="text-sm font-extrabold line-through decoration-red-400">{name}</p>
-                  </div>
-                ))}
+                </div>
               </div>
             </div>
           </section>
@@ -450,181 +476,189 @@ export default function App() {
 
         {category && (
           <>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <button
-                  onClick={() => navigate('menu')}
-                  className="inline-flex items-center gap-1 text-sm font-extrabold text-[var(--green)]"
-                >
-                  <ArrowLeft size={16} /> Volver al menú
-                </button>
-                <h2 className="font-display text-[clamp(1.8rem,6vw,3rem)] leading-none mt-2">{heading}</h2>
-                <p className="mt-2 text-sm text-[var(--muted)]">
-                  {visibleRecipes.length} de {category === 'SALADO' ? 30 : 15} recetas • Tocá una receta para ver ingredientes y pasos.
-                </p>
-              </div>
+            <div id="capitulo-recetas" className="chapter-head" style={{ marginTop: 26 }}>
+              <span className="chapter-num">
+                {sections.find((s) => s.key === view)?.range.split(' ')[0] ?? '✦'}
+              </span>
+              <h2 className="chapter-title">{heading}</h2>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginTop: 12,
+              }}
+            >
+              <button onClick={() => navigate('menu')} className="text-btn">
+                <ArrowLeft size={15} /> Volver al menú
+              </button>
+              <p className="chapter-kicker" style={{ margin: 0 }}>
+                {visibleRecipes.length} de {category === 'SALADO' ? 30 : 15} recetas · Tocá una receta para
+                ver ingredientes y pasos
+              </p>
               <span
-                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-black text-white"
-                style={{ background: getCategoryStyle(category).color }}
+                style={{
+                  padding: '5px 11px',
+                  border: '1px solid var(--line-strong)',
+                  background: CATEGORY_STYLES[category].background,
+                  color: CATEGORY_STYLES[category].color,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: '0.12em',
+                  textTransform: 'uppercase',
+                }}
               >
                 {category}
               </span>
             </div>
 
-            <label className="mt-4 flex items-center gap-2 rounded-2xl border border-[var(--line)] bg-white px-4 py-3 shadow-sm">
-              <Search size={20} className="shrink-0 text-[var(--orange)]" />
+            <label className="search-field">
+              <Search size={20} style={{ flex: 'none', color: 'var(--clay)' }} />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Buscá en esta sección: pizza, flan, brownie…"
-                className="w-full bg-transparent text-[15px] font-bold outline-none placeholder:text-zinc-400"
               />
             </label>
 
             {category === 'DULCE DESAYUNO' && (
-              <p className="mt-3 rounded-2xl bg-[#fff0f6] border-2 border-[#f2a6c2] p-4 text-sm font-bold leading-relaxed">
-                D1 a D15 • Todas las harinas son Sin Gluten / Sin TACC con logo oficial. Ninguna receta lleva harina de trigo, cebada, centeno ni avena común.
+              <p className="notice">
+                D1 a D15 · Todas las harinas son Sin Gluten / Sin TACC con logo oficial. Ninguna receta lleva
+                harina de trigo, cebada, centeno ni avena común.
               </p>
             )}
             {category === 'BEBIDA' && (
-              <p className="mt-3 rounded-2xl bg-[#eaf7fd] border-2 border-[#a8dcf0] p-4 text-sm font-bold leading-relaxed">
-                B1 a B15 • BEBIDAS REFRESCANTES - 15 PLUS • De frutas y semillas, fáciles de hacer. Activá la chía en líquido antes de mezclar y molí el lino justo antes de licuar.
+              <p className="notice">
+                B1 a B15 · BEBIDAS REFRESCANTES - 15 PLUS · De frutas y semillas, fáciles de hacer. Activá la
+                chía en líquido antes de mezclar y molí el lino justo antes de licuar.
               </p>
             )}
 
             {visibleRecipes.length === 0 ? (
-              <div className="mt-6 rounded-3xl bg-white p-8 text-center border border-[var(--line)]">
-                <p className="font-display text-2xl">No encontramos esa receta en esta sección</p>
-                <p className="mt-2 text-[var(--muted)]">Probá con otra palabra.</p>
+              <div className="sheet" style={{ marginTop: 22, textAlign: 'center' }}>
+                <h3 className="chapter-title">No encontramos esa receta en esta sección</h3>
+                <p className="chapter-kicker">Probá con otra palabra.</p>
                 <button
                   onClick={() => setQuery('')}
-                  className="mt-4 rounded-full bg-[var(--green)] px-5 py-3 text-white font-extrabold"
+                  className="ink-btn"
+                  style={{ marginTop: 18 }}
                 >
                   Mostrar las {category === 'SALADO' ? 30 : 15} recetas
                 </button>
               </div>
             ) : (
-              <div className="recipe-grid mt-6">
+              <div className="recipe-grid">
                 {visibleRecipes.map((recipe) => {
                   const isExpanded = expandedId === recipe.id;
-                  const categoryStyle = getCategoryStyle(recipe.cat);
+                  const categoryStyle = CATEGORY_STYLES[recipe.cat] ?? CATEGORY_STYLES.SALADO;
                   return (
                     <Fragment key={recipe.id}>
                       {recipe.id === secondBatchId && (
-                        <div className="col-span-full mt-2 rounded-[22px] bg-[var(--green-soft)] p-4 sm:p-5">
-                          <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--green)]">Saladas • Segunda tanda</p>
-                          <h3 className="font-display text-[clamp(1.5rem,5vw,2.1rem)] leading-tight mt-1">
-                            SALADAS PARTE 2 - 15 MÁS
-                          </h3>
-                          <p className="mt-1 text-sm text-[var(--muted)]">
-                            Recetas 16 a 30, con preparación más explicativa paso a paso.
-                          </p>
+                        <div className="batch-divider">
+                          <span className="detail-label">Saladas · Segunda tanda</span>
+                          <h3>SALADAS PARTE 2 - 15 MÁS</h3>
+                          <p>Recetas 16 a 30, con preparación más explicativa paso a paso.</p>
                         </div>
                       )}
-                      <article
-                        className={`overflow-hidden rounded-[26px] border card-shadow flex flex-col ${recipe.cat === 'BEBIDA' ? 'border-[#a8dcf0] bg-[#eef9fd]' : 'border-[var(--line)] bg-[var(--paper)]'}`}
-                      >
-                        <div className="relative">
-                          <span className="absolute left-3 top-3 z-10 rounded-full bg-white px-3 py-1.5 text-xs font-black shadow">
-                            N° {recipe.code ?? recipe.num ?? recipe.id}
-                          </span>
+                      <article className={`recipe-card ${recipe.cat === 'BEBIDA' ? 'is-bebida' : ''}`}>
+                        <div className="recipe-media">
                           <span
-                            className="absolute right-3 top-3 z-10 rounded-full px-3 py-1.5 text-xs font-black"
+                            className="recipe-badge cat"
                             style={{ background: categoryStyle.background, color: categoryStyle.color }}
                           >
                             {categoryStyle.label}
                           </span>
                           {recipe.image ? (
-                            <img
-                              src={recipe.image}
-                              alt={recipe.name}
-                              loading="lazy"
-                              decoding="async"
-                              className={recipe.cat === 'BEBIDA' ? 'aspect-[3/4] w-full object-cover' : 'aspect-[4/3] w-full object-cover'}
-                            />
+                            <img src={recipe.image} alt={recipe.name} loading="lazy" decoding="async" />
                           ) : (
-                            <div className="aspect-[4/3] w-full flex flex-col items-center justify-center px-6 text-center bg-[var(--cream-2)]">
-                              <span className="text-5xl">🍽️</span>
-                              <p className="mt-3 max-w-[260px] text-sm font-black leading-tight">{recipe.name}</p>
-                              <p className="mt-1 text-xs font-bold opacity-70">Foto no incluida en esta edición liviana</p>
+                            <div className="recipe-no-photo">
+                              <ChefHat size={30} style={{ color: 'var(--olive)' }} />
+                              <p style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>{recipe.name}</p>
+                              <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
+                                Foto no incluida en esta edición liviana
+                              </p>
                             </div>
                           )}
                         </div>
-                        <div className="p-4 sm:p-5 flex flex-col flex-1">
-                          <h3 className="font-display text-[22px] leading-tight">{recipe.name}</h3>
-                          {recipe.benefit && (
-                            <p className="mt-3 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full bg-[#d6f0fa] px-3 py-1.5 text-xs font-black text-[#0f5f7d] [overflow-wrap:anywhere]">
-                              ✦ {recipe.benefit}
-                            </p>
-                          )}
-                          <div className="mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--orange-soft)] px-2.5 py-1.5">
+                        <div className="recipe-body">
+                          <h3 className="recipe-title">{recipe.name}</h3>
+                          {recipe.benefit && <span className="recipe-benefit">✦ {recipe.benefit}</span>}
+                          <div className="recipe-facts">
+                            <span className="recipe-fact">
                               <Clock3 size={14} /> {recipe.time}
                             </span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--green-soft)] px-2.5 py-1.5">
+                            <span className="recipe-fact">
                               <Users size={14} /> {recipe.servings}
                             </span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--cream-2)] px-2.5 py-1.5">
+                            <span className="recipe-fact">
                               <Sparkles size={14} /> Muy fácil
                             </span>
                           </div>
                           <button
                             onClick={() => setExpandedId(isExpanded ? null : recipe.id)}
                             aria-expanded={isExpanded}
-                            className="mt-4 flex w-full items-center justify-between rounded-xl bg-[var(--ink)] px-4 py-3 text-sm font-extrabold text-white"
+                            className="recipe-toggle"
                           >
                             {isExpanded ? 'Cerrar receta' : 'Ver ingredientes y pasos'}
-                            <ChevronDown size={18} className={`transition ${isExpanded ? 'rotate-180' : ''}`} />
+                            <ChevronDown
+                              size={17}
+                              style={{
+                                transition: 'transform 0.18s ease',
+                                transform: isExpanded ? 'rotate(180deg)' : 'none',
+                              }}
+                            />
                           </button>
                           {isExpanded && (
-                            <div className="mt-5 space-y-5">
+                            <div className="recipe-details">
                               <div>
-                                <p className="font-black text-[var(--green)]">Ingredientes</p>
-                                <ul className="mt-2 space-y-1.5">
+                                <p className="detail-label">Ingredientes</p>
+                                <ul className="detail-list">
                                   {recipe.ingredients.map((ingredient) => (
-                                    <li key={ingredient} className="flex gap-2 text-sm leading-relaxed">
-                                      <Check size={16} className="mt-0.5 shrink-0 text-[var(--orange)]" />
-                                      {ingredient}
+                                    <li key={ingredient}>
+                                      <Check size={15} /> {ingredient}
                                     </li>
                                   ))}
                                 </ul>
                               </div>
                               {recipe.flours && (
-                                <div className="rounded-2xl border-2 border-[#f2a6c2] bg-[#fff0f6] p-4">
-                                  <p className="font-black text-[#8a2f4d]">Harinas que podés usar</p>
-                                  <ul className="mt-2 space-y-1.5">
+                                <div className="detail-flours">
+                                  <p className="detail-label">Harinas que podés usar</p>
+                                  <ul className="detail-list">
                                     {recipe.flours.map((flour) => (
-                                      <li key={flour} className="flex gap-2 text-sm leading-relaxed">
-                                        <Check size={16} className="mt-0.5 shrink-0 text-[#e85d8f]" />
-                                        {flour}
+                                      <li key={flour}>
+                                        <Check size={15} /> {flour}
                                       </li>
                                     ))}
                                   </ul>
-                                  <p className="mt-2 text-xs font-bold leading-relaxed text-[#6e3f3f]">
-                                    Todas las opciones son Sin Gluten / Sin TACC con logo oficial. Nunca uses harina de trigo, cebada, centeno ni avena común.
+                                  <p className="guideline-text" style={{ marginTop: 10, fontSize: 12 }}>
+                                    Todas las opciones son Sin Gluten / Sin TACC con logo oficial. Nunca uses
+                                    harina de trigo, cebada, centeno ni avena común.
                                   </p>
                                 </div>
                               )}
                               <div>
-                                <p className="font-black text-[var(--green)]">Paso a paso</p>
-                                <ol className="mt-2 space-y-2.5">
+                                <p className="detail-label">Paso a paso</p>
+                                <ol className="step-list">
                                   {recipe.steps.map((step, index) => (
-                                    <li key={step} className="flex gap-2.5 text-sm leading-relaxed">
-                                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--orange)] text-xs font-black text-white">
-                                        {index + 1}
-                                      </span>
-                                      {step}
+                                    <li key={step}>
+                                      <span className="step-num">{index + 1}</span>
+                                      <span>{step}</span>
                                     </li>
                                   ))}
                                 </ol>
                               </div>
-                              <div className="rounded-2xl bg-[#fff0c9] p-4">
-                                <p className="flex gap-1.5 font-black text-sm">
-                                  <ChefHat size={18} /> Para que salga bien
-                                </p>
-                                <p className="mt-1 text-sm leading-relaxed">{recipe.tip}</p>
-                              </div>
-                              <p className="rounded-2xl bg-[var(--green-soft)] p-3 text-xs font-bold leading-relaxed">
+                              {recipe.tip && (
+                                <div className="detail-note">
+                                  <strong>
+                                    <ChefHat size={15} /> Para que salga bien
+                                  </strong>
+                                  <p>{recipe.tip}</p>
+                                </div>
+                              )}
+                              <p className="detail-footnote">
                                 Verificá que todos los ingredientes digan Sin TACC / logo oficial.
                               </p>
                             </div>
@@ -639,14 +673,17 @@ export default function App() {
           </>
         )}
 
-        <footer className="mt-10 border-t border-[var(--line)] pt-6 pb-10 text-center">
-          <div className="mx-auto flex max-w-3xl items-start gap-2 text-sm leading-relaxed text-[var(--muted)]">
-            <Heart size={18} className="mt-0.5 shrink-0 text-[var(--orange)]" />
-            <p>
-              Recetario casero. Si tenés celiaquía diagnosticada, consultá con tu médico o nutricionista. Siempre verificá logo Sin TACC.
-            </p>
-          </div>
-          <p className="mt-4 text-xs font-bold uppercase tracking-widest opacity-60">Sin Gluten, Sin Vueltas • 75 recetas</p>
+        <footer className="site-footer">
+          <p style={{ margin: 0, display: 'flex', gap: 9, maxWidth: 620 }}>
+            <Heart size={17} style={{ flex: 'none', marginTop: 3, color: 'var(--clay)' }} />
+            <span>
+              Recetario casero. Si tenés celiaquía diagnosticada, consultá con tu médico o nutricionista.
+              Siempre verificá logo Sin TACC.
+            </span>
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong>Sin Gluten, Sin Vueltas</strong> · 75 recetas
+          </p>
         </footer>
       </main>
     </div>
