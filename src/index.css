@@ -1,0 +1,107 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,900&family=Nunito:wght@400;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cream: #fff7e8;
+  --cream-2: #ffefc9;
+  --paper: #fffdf6;
+  --ink: #2b2118;
+  --muted: #6e5d4c;
+  --green: #2f7d5d;
+  --green-soft: #dcefe2;
+  --green-dark: #1f5a42;
+  --orange: #ef7d2c;
+  --orange-soft: #ffe2c8;
+  --line: #ecdcc0;
+  --surface: #fffdf6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cream: #211a13;
+    --cream-2: #2c241a;
+    --paper: #2a211a;
+    --ink: #fff5e2;
+    --muted: #d6c6ae;
+    --green: #72c79e;
+    --green-soft: #213f31;
+    --green-dark: #b9e8cd;
+    --orange: #ff9a4f;
+    --orange-soft: #46301f;
+    --line: #4a3b2c;
+    --surface: #2a211a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: 'Nunito', ui-rounded, system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+::-moz-selection {
+  background: #ffb77f;
+}
+
+::selection {
+  background: #ffb77f;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 640px) {
+  .recipe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .recipe-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card-shadow {
+  box-shadow: 0 12px 30px rgba(69, 42, 15, 0.1);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+details > summary {
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
